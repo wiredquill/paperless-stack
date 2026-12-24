@@ -49,6 +49,35 @@ Document management system with AI-powered auto-tagging, OCR, and local LLM infe
 | gotenberg | 3000 | PDF/document conversion |
 | ollama | 11434 | Local LLM inference (GPU optional) |
 
+## SUSE images
+
+| Service | Image | Status |
+|---------|-------|--------|
+| PostgreSQL | `registry.suse.com/suse/postgres:18` | done |
+| Redis-compatible store | `registry.suse.com/suse/valkey:8` | done |
+| nginx | `registry.suse.com/suse/nginx:1.27` | done |
+| Paperless-ngx, Tika, Gotenberg, Paperless-AI, Paperless-GPT | upstream | to be built |
+| Ollama, Open WebUI | upstream | SUSE option not yet checked |
+
+The SUSE Postgres image keeps data in `/var/lib/pgsql/data`. A volume from the
+upstream image cannot be reused as is: dump and restore instead.
+
+## Secrets
+
+No passwords live in values files. Leave `secrets.existingSecret` empty to have
+the chart generate a Secret, or create your own with the keys `db-password`,
+`admin-password`, `secret-key`, `webui-secret-key` and `paperless-api-token`.
+
+```bash
+kubectl -n paperless-ngx get secret paperless-secrets \
+  -o jsonpath='{.data.admin-password}' | base64 -d
+```
+
+## Fleet on wq-prod
+
+`fleet.yaml` installs the core stack into `paperless-ngx` using
+`values-wq-prod.yaml`. The Secret `paperless-secrets` must exist first.
+
 ## Prerequisites
 
 - **Kubernetes cluster**: v1.28+ (tested on RKE2 v1.35.6)
@@ -70,22 +99,8 @@ cd paperless-stack
 
 ### 2. Configure values
 
-Edit `values.yaml` with your settings:
-
-```yaml
-# Required: Set passwords
-paperless:
-  env:
-    PAPERLESS_ADMIN_PASSWORD: "your-secure-password"
-    PAPERLESS_DBPASS: "your-db-password"
-postgres:
-  env:
-    POSTGRES_PASSWORD: "your-db-password"
-
-# Optional: Configure domains
-global:
-  domain: "paperless.wiredquill.com"
-```
+Set `global.domain` and `PAPERLESS_URL` in your values file. For passwords see
+[Secrets](#secrets).
 
 Or use the `questions.yaml` file as a checklist.
 
@@ -131,49 +146,15 @@ Or configure DNS records for subdomains:
 2. Generate an API token: Settings → API Tokens → Add Token
 3. Set the token in `values.yaml`:
    ```yaml
-   paperlessAi:
-     env:
-       PAPERLESS_API_TOKEN: "your-token"
-   paperlessGpt:
-     env:
-       PAPERLESS_API_TOKEN: "your-token"
+   secrets:
+     values:
+       paperless-api-token: "your-token"  # or edit your existing Secret
    ```
 4. Deploy Ollama and pull models:
    ```bash
    kubectl exec -it ollama-0 -n paperless -- ollama pull llama3.2:3b
    kubectl exec -it ollama-0 -n paperless -- ollama pull minicpm-v:8b
    ```
-
-## Fleet/GitOps Deployment
-
-This chart is designed for Rancher Fleet git-sync. Changes to `values.yaml` are automatically reconciled.
-
-```yaml
-# Fleet.yaml (deployed alongside this chart)
-apiVersion: fleet.cattle.io/v1alpha1
-kind: ClusterGroup
-metadata:
-  name: paperless-clusters
-  namespace: fleet-local
-spec:
-  selector:
-    matchLabels:
-      fleet.cattle.io/cluster-join-secret: true
----
-apiVersion: fleet.cattle.io/v1alpha1
-kind: GitRepo
-metadata:
-  name: paperless-stack
-  namespace: fleet-local
-spec:
-  repo: https://github.com/wiredquill/paperless-stack.git
-  branch: main
-  paths:
-  - .
-  clusterSelector:
-    matchLabels:
-      cluster-label: paperless-ready
-```
 
 ## Configuration Reference
 
@@ -182,9 +163,6 @@ spec:
 | Setting | Description | Default |
 |---------|-------------|---------|
 | `global.domain` | Base domain for the stack | `paperless.wiredquill.com` |
-| `paperless.env.PAPERLESS_ADMIN_PASSWORD` | Admin password | `change-me-admin-password` |
-| `paperless.env.PAPERLESS_DBPASS` | Database password | `change-me-strong-password` |
-| `postgres.env.POSTGRES_PASSWORD` | Database password | `change-me-strong-password` |
 
 ### Optional Configuration
 

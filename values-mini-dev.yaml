@@ -11,7 +11,7 @@ paperlessAi:
 paperlessGpt:
   enabled: false
 
-# Use real secrets
+# Passwords are generated into a Secret by the chart
 global:
   domain: paperless.mini-dev.local
   ingressClass: nginx
@@ -19,13 +19,8 @@ global:
 
 paperless:
   env:
-    PAPERLESS_DBPASS: paperless-secure-pw-2024
-    PAPERLESS_ADMIN_PASSWORD: admin-secure-pw-2024
     PAPERLESS_URL: http://localhost:8000
 
-postgres:
-  env:
-    POSTGRES_PASSWORD: paperless-secure-pw-2024
 
 # No loadbalancer needed for single-node cluster
 loadbalancer:

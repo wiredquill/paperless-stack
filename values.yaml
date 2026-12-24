@@ -6,7 +6,14 @@
 global:
   domain: paperless.wiredquill.com
   ingressClass: nginx
-  namespace: paperless
+
+# Passwords, keys and tokens. Never commit real values.
+# Either point existingSecret at a Secret with the keys db-password, admin-password,
+# secret-key, webui-secret-key and paperless-api-token, or leave it empty and the
+# chart creates one, generating whatever is not set here.
+secrets:
+  existingSecret: ""
+  values: {}
 
 # ============================================================
 # Core Services
@@ -18,7 +25,7 @@ paperless:
   replicaCount: 1
   image:
     repository: ghcr.io/paperless-ngx/paperless-ngx
-    tag: latest
+    tag: "3.6.3"
     pullPolicy: IfNotPresent
   resources:
     requests:
@@ -29,21 +36,22 @@ paperless:
       memory: 4Gi
   env:
     # Paperless configuration - see paperless-ngx docs for full list
+    PAPERLESS_DBENGINE: postgresql
     PAPERLESS_DBHOST: postgres
     PAPERLESS_DBPORT: 5432
     PAPERLESS_DBNAME: paperless
     PAPERLESS_DBUSER: paperless
-    PAPERLESS_DBPASS: change-me-strong-password
     PAPERLESS_REDIS: redis://redis:6379
     PAPERLESS_ADMIN_USER: admin
-    PAPERLESS_ADMIN_PASSWORD: change-me-admin-password
     PAPERLESS_URL: https://paperless.wiredquill.com
-    # Optional: OCR settings
-    PAPERLESS_OCR_LANGUAGES: eng
-    PAPERLESS_OCR_SIDEcar_IMAGE: ghcr.io/paperless-ngx/paperless-ngx:latest
+    PAPERLESS_ALLOWED_HOSTS: paperless.wiredquill.com,paperless,localhost
+    PAPERLESS_TIKA_ENABLED: "1"
+    PAPERLESS_TIKA_ENDPOINT: http://tika:9998
+    PAPERLESS_TIKA_GOTENBERG_ENDPOINT: http://gotenberg:3000
+    PAPERLESS_OCR_LANGUAGE: eng
     PAPERLESS_TASK_WORKERS: 2
     PAPERLESS_CONSUMER_RECURSIVE: "true"
-    PAPERLESS_CONSUMER_SUBFOLDERS_AS_TAGS: "false"
+    PAPERLESS_CONSUMER_SUBDIRS_AS_TAGS: "false"
   # Persistent volumes
   data:
     enabled: true
@@ -70,7 +78,7 @@ paperless:
 postgres:
   enabled: true
   image:
-    repository: postgres
+    repository: registry.suse.com/suse/postgres
     tag: "18"
     pullPolicy: IfNotPresent
   resources:
@@ -83,23 +91,18 @@ postgres:
   env:
     POSTGRES_DB: paperless
     POSTGRES_USER: paperless
-    POSTGRES_PASSWORD: change-me-strong-password
+    PGDATA: /var/lib/pgsql/data
   data:
     enabled: true
     storageClass: "local-path"
     size: 20Gi
-    mountPath: /var/lib/postgresql
-  # Tune for paperless workload
-  primary:
-    initdb:
-      postgresql:
-        max_connections: 100
+    mountPath: /var/lib/pgsql/data
 
-## Redis
+## Valkey (Redis-compatible; the Service keeps the name "redis")
 redis:
   enabled: true
   image:
-    repository: docker.io/library/redis
+    repository: registry.suse.com/suse/valkey
     tag: "8"
     pullPolicy: IfNotPresent
   resources:
@@ -114,10 +117,6 @@ redis:
     storageClass: "local-path"
     size: 5Gi
     mountPath: /data
-  # Optional: password auth for Redis
-  auth:
-    enabled: false
-    password: ""
 
 ## Gotenberg (document conversion)
 gotenberg:
@@ -145,7 +144,7 @@ tika:
   replicaCount: 1
   image:
     repository: docker.io/apache/tika
-    tag: latest
+    tag: "3.3.0.0"
     pullPolicy: IfNotPresent
   resources:
     requests:
@@ -233,8 +232,6 @@ paperlessAi:
     mountPath: /app/data
   # Configuration
   env:
-    # Paperless API token (get from Paperless Profile → API Tokens)
-    PAPERLESS_API_TOKEN: "local-dev-token"
     # Paperless base URL
     PAPERLESS_SERVER_URL: http://paperless:8000
     # Ollama URL
@@ -266,8 +263,6 @@ paperlessGpt:
     size: 5Gi
     mountPath: /app/prompts
   env:
-    # Paperless API token (set this to your paperless token)
-    PAPERLESS_API_TOKEN: "local-dev-token"
     # Paperless base URL
     PAPERLESS_BASE_URL: http://paperless:8000
     PAPERLESS_SERVER_URL: http://paperless:8000
@@ -355,8 +350,8 @@ loadbalancer:
   enabled: true
   replicaCount: 1
   image:
-    repository: nginx
-    tag: 1.27-alpine
+    repository: registry.suse.com/suse/nginx
+    tag: "1.27"
     pullPolicy: IfNotPresent
   resources:
     requests:
@@ -365,6 +360,12 @@ loadbalancer:
     limits:
       cpu: 200m
       memory: 256Mi
+  # Hostnames for the other services (paperless uses global.domain)
+  hosts:
+    openwebui: open-webui.wiredquill.com
+    paperlessai: paperless-ai.wiredquill.com
+    paperlessgpt: paperless-gpt.wiredquill.com
+    dozzle: dozzle.wiredquill.com
   upstreams:
     paperless: "paperless:8000"
     openwebui: "open-webui:8080"

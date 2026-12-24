@@ -58,13 +58,6 @@ spec:
               mountPath: {{ .Values.ollama.volumes.ollamaData.mountPath }}
             - name: ollama-models
               mountPath: {{ .Values.ollama.volumes.ollamaModels.mountPath }}
-      volumes:
-        - name: ollama-data
-          persistentVolumeClaim:
-            claimName: ollama-data
-        - name: ollama-models
-          persistentVolumeClaim:
-            claimName: ollama-models
   volumeClaimTemplates:
     - metadata:
         name: ollama-data

@@ -67,17 +67,6 @@ Common annotations
 {{- end }}
 
 {{/*
-Generate secret key if not provided
-*/}}
-{{- define "paperless-stack.generateSecret" -}}
-{{- if . }}
-{{- . | default (randAlphaNum 32) }}
-{{- else }}
-{{- randAlphaNum 32 }}
-{{- end }}
-{{- end }}
-
-{{/*
 Build environment variables from map
 */}}
 {{- define "paperless-stack.envMap" -}}
@@ -85,4 +74,22 @@ Build environment variables from map
 - name: {{ $key }}
   value: {{ $value | quote }}
 {{- end }}
+{{- end }}
+
+{{/*
+Name of the Secret holding passwords, keys and tokens
+*/}}
+{{- define "paperless-stack.secretName" -}}
+{{- .Values.secrets.existingSecret | default (printf "%s-secrets" (include "paperless-stack.fullname" .)) }}
+{{- end }}
+
+{{/*
+env entry read from that Secret: (list $ "ENV_NAME" "secret-key")
+*/}}
+{{- define "paperless-stack.secretEnv" -}}
+- name: {{ index . 1 }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "paperless-stack.secretName" (index . 0) }}
+      key: {{ index . 2 }}
 {{- end }}

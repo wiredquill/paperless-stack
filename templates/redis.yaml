@@ -52,15 +52,12 @@ spec:
           volumeMounts:
             - name: redis-data
               mountPath: {{ .Values.redis.data.mountPath }}
-          args:
-            {{- if .Values.redis.auth.enabled }}
-            - "--requirepass"
-            - "{{ .Values.redis.auth.password }}"
-            {{- end }}
-      volumes:
-        - name: redis-data
-          persistentVolumeClaim:
-            claimName: redis-data
+          # Replaces the image's default config-file argument
+          args: ["--bind", "0.0.0.0", "--protected-mode", "no", "--dir", "{{ .Values.redis.data.mountPath }}", "--appendonly", "yes"]
+          readinessProbe:
+            tcpSocket:
+              port: redis
+            periodSeconds: 10
   volumeClaimTemplates:
     - metadata:
         name: redis-data

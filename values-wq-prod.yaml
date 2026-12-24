@@ -1,0 +1,32 @@
+# wq-prod: core stack only (no allocatable GPU), exposed through Traefik.
+secrets:
+  # Created by hand on the cluster so no passwords live in git
+  existingSecret: paperless-secrets
+
+ollama:
+  enabled: false
+openWebui:
+  enabled: false
+paperlessAi:
+  enabled: false
+paperlessGpt:
+  enabled: false
+loadbalancer:
+  enabled: false
+
+ingress:
+  enabled: true
+  className: traefik
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    traefik.ingress.kubernetes.io/router.tls: "true"
+  tls:
+    - hosts:
+        - paperless.wiredquill.com
+      secretName: paperless-wiredquill-com-tls
+  hosts:
+    - host: paperless.wiredquill.com
+      paths:
+        - path: /
+          pathType: Prefix
+          service: paperless

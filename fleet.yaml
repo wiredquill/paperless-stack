@@ -1,0 +1,7 @@
+# Deliberately not "paperless": an older hand-installed Helm release still lists
+# that Namespace, and uninstalling it would delete everything inside.
+defaultNamespace: paperless-ngx
+helm:
+  releaseName: paperless
+  valuesFiles:
+    - values-wq-prod.yaml

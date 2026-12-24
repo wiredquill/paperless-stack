@@ -40,6 +40,7 @@ spec:
         {{- include "paperless-stack.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: ai-vision
     spec:
+      enableServiceLinks: false
       containers:
         - name: paperless-gpt
           image: "{{ .Values.paperlessGpt.image.repository }}:{{ .Values.paperlessGpt.image.tag }}"
@@ -48,6 +49,7 @@ spec:
             - containerPort: {{ $svc.targetPort }}
               name: http
           env:
+            {{- include "paperless-stack.secretEnv" (list $ "PAPERLESS_API_TOKEN" "paperless-api-token") | nindent 12 }}
             {{- range $key, $value := .Values.paperlessGpt.env }}
             - name: {{ $key }}
               value: {{ $value | quote }}

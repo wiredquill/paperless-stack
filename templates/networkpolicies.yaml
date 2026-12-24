@@ -32,54 +32,38 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
+  name: {{ include "paperless-stack.fullname" . }}-allow-internal
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector: {}
+  egress:
+    - to:
+        - podSelector: {}
+    - ports:
+        - protocol: TCP
+          port: 443
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
   name: paperless-allow-web
   namespace: {{ .Release.Namespace }}
 spec:
   podSelector:
-    matchLabels:
-      app.kubernetes.io/component: application
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: In
+        values: ["application", "loadbalancer"]
   policyTypes:
     - Ingress
   ingress:
-    - from: []
-      ports:
+    - ports:
         - port: {{ .Values.services.paperless.targetPort }}
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: postgres-allow-paperless
-  namespace: {{ .Release.Namespace }}
-spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/component: database
-  policyTypes:
-    - Ingress
-  ingress:
-    - from:
-        - podSelector:
-            matchLabels:
-              app.kubernetes.io/component: application
-      ports:
-        - port: {{ .Values.services.postgres.targetPort }}
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: redis-allow-paperless
-  namespace: {{ .Release.Namespace }}
-spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/component: cache
-  policyTypes:
-    - Ingress
-  ingress:
-    - from:
-        - podSelector:
-            matchLabels:
-              app.kubernetes.io/component: application
-      ports:
-        - port: {{ .Values.services.redis.targetPort }}
+        - port: 80
 {{- end }}

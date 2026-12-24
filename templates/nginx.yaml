@@ -38,34 +38,50 @@ data:
         server {{ .Values.loadbalancer.upstreams.paperless }};
       }
 
+      {{- if .Values.openWebui.enabled }}
       # Open WebUI
       upstream webui {
         server {{ .Values.loadbalancer.upstreams.openwebui }};
       }
+      {{- end }}
 
+      {{- if .Values.paperlessAi.enabled }}
       # Paperless AI
       upstream paperless_ai {
         server {{ .Values.loadbalancer.upstreams.paperlessai }};
       }
+      {{- end }}
 
+      {{- if .Values.paperlessGpt.enabled }}
       # Paperless GPT
       upstream paperless_gpt {
         server {{ .Values.loadbalancer.upstreams.paperlessgpt }};
       }
+      {{- end }}
+
+      {{- if .Values.dozzle.enabled }}
+      upstream dozzle {
+        server {{ .Values.loadbalancer.upstreams.dozzle }};
+      }
+      {{- end }}
 
       # Default server - catch all unknown hosts
       server {
         listen 80 default_server;
         listen [::]:80 default_server;
         server_name _;
-        return 301 https://$host$request_uri;
+        location / {
+          proxy_pass http://paperless;
+          proxy_set_header Host {{ .Values.global.domain }};
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        }
       }
 
       # Paperless-ngx
       server {
         listen 80;
         listen [::]:80;
-        server_name paperless.wiredquill.com;
+        server_name {{ .Values.global.domain }};
 
         location / {
           proxy_pass http://paperless;
@@ -97,11 +113,12 @@ data:
         }
       }
 
+      {{- if .Values.openWebui.enabled }}
       # Open WebUI
       server {
         listen 80;
         listen [::]:80;
-        server_name webui.wiredquill.com;
+        server_name {{ .Values.loadbalancer.hosts.openwebui }};
 
         location / {
           proxy_pass http://webui;
@@ -122,12 +139,14 @@ data:
           proxy_set_header X-Forwarded-Proto $scheme;
         }
       }
+      {{- end }}
 
+      {{- if .Values.paperlessAi.enabled }}
       # Paperless AI
       server {
         listen 80;
         listen [::]:80;
-        server_name paperless-ai.wiredquill.com;
+        server_name {{ .Values.loadbalancer.hosts.paperlessai }};
 
         location / {
           proxy_pass http://paperless_ai;
@@ -138,12 +157,14 @@ data:
           proxy_read_timeout 3600;
         }
       }
+      {{- end }}
 
+      {{- if .Values.paperlessGpt.enabled }}
       # Paperless GPT
       server {
         listen 80;
         listen [::]:80;
-        server_name paperless-gpt.wiredquill.com;
+        server_name {{ .Values.loadbalancer.hosts.paperlessgpt }};
 
         location / {
           proxy_pass http://paperless_gpt;
@@ -153,13 +174,14 @@ data:
           proxy_set_header X-Forwarded-Proto $scheme;
         }
       }
+      {{- end }}
 
       {{- if .Values.dozzle.enabled }}
       # Dozzle
       server {
         listen 80;
         listen [::]:80;
-        server_name dozzle.wiredquill.com;
+        server_name {{ .Values.loadbalancer.hosts.dozzle }};
 
         location / {
           proxy_pass http://dozzle;
