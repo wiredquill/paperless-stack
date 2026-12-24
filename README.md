@@ -75,8 +75,8 @@ kubectl -n paperless-ngx get secret paperless-secrets \
 
 ## Fleet on wq-prod
 
-`fleet.yaml` installs the core stack into `paperless-ngx` using
-`values-wq-prod.yaml`. The Secret `paperless-secrets` must exist first.
+`fleet.yaml` installs the core stack into `paperless-ngx`, with the cluster
+values inline. The Secret `paperless-secrets` must exist first.
 
 ## Prerequisites
 
